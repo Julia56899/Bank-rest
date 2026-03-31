@@ -33,7 +33,17 @@ public class UserService {
         return userRepository.findByEmail(email).orElse(null);
     }
 
+    // получить всех пользователей (только для админа)
+    public java.util.List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
 
-
-
+    // удалить пользователя по id (только для админа)
+    public boolean deleteUser(Long id) {
+        if (!userRepository.existsById(id)) {
+            return false;
+        }
+        userRepository.deleteById(id);
+        return true;
+    }
 }

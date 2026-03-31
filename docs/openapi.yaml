@@ -1,0 +1,382 @@
+openapi: 3.0.3
+info:
+  title: Bank REST API
+  description: REST API for bank card management, transfers, and user administration
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        userName:
+          type: string
+          example: julia
+        email:
+          type: string
+          example: julia@mail.com
+        password:
+          type: string
+          example: password123
+
+    CardDTO:
+      type: object
+      properties:
+        cardNumber:
+          type: string
+          example: "**** **** **** 4444"
+        type:
+          type: string
+          example: VISA
+        balance:
+          type: number
+          example: 1000.00
+        status:
+          type: string
+          enum: [ACTIVE, BLOCKED, EXPIRED]
+        expiryDate:
+          type: string
+          example: 12/26
+
+    TransferRequest:
+      type: object
+      required: [fromCardId, toCardId, amount]
+      properties:
+        fromCardId:
+          type: integer
+          example: 1
+        toCardId:
+          type: integer
+          example: 2
+        amount:
+          type: number
+          example: 500.00
+        description:
+          type: string
+          example: transfer
+
+    CreateCardRequest:
+      type: object
+      required: [userId, cardNumber, type, balance, expiryDate]
+      properties:
+        userId:
+          type: integer
+          example: 1
+        cardNumber:
+          type: string
+          example: "1111222233334444"
+        type:
+          type: string
+          example: VISA
+        balance:
+          type: number
+          example: 0.00
+        expiryDate:
+          type: string
+          example: 12/26
+
+paths:
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: JWT token
+          content:
+            text/plain:
+              example: eyJhbGciOiJIUzI1NiJ9...
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login and get JWT token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: JWT token
+          content:
+            text/plain:
+              example: eyJhbGciOiJIUzI1NiJ9...
+
+  /api/cards:
+    get:
+      tags: [Cards]
+      summary: Get all cards for a user
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CardDTO'
+        '401':
+          description: Unauthorized
+
+  /api/cards/paged:
+    get:
+      tags: [Cards]
+      summary: Get cards with pagination and status filter
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ACTIVE, BLOCKED, EXPIRED]
+      responses:
+        '200':
+          description: Paginated list of cards
+        '401':
+          description: Unauthorized
+
+  /api/cards/{cardId}:
+    get:
+      tags: [Cards]
+      summary: Get card by id
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Card details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardDTO'
+        '401':
+          description: Unauthorized
+
+  /api/cards/{cardId}/balance:
+    get:
+      tags: [Cards]
+      summary: Get card balance
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Card balance
+          content:
+            application/json:
+              example: 1000.00
+        '401':
+          description: Unauthorized
+
+  /api/cards/{cardId}/block:
+    post:
+      tags: [Cards]
+      summary: Request card block
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Blocked card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardDTO'
+        '401':
+          description: Unauthorized
+
+  /api/transfers:
+    post:
+      tags: [Transfers]
+      summary: Transfer between own cards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+      responses:
+        '200':
+          description: Transfer result message
+          content:
+            text/plain:
+              example: Transfer successful
+        '401':
+          description: Unauthorized
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: Get all users (ADMIN only)
+      responses:
+        '200':
+          description: List of all users
+        '403':
+          description: Forbidden
+
+  /admin/users/{id}:
+    delete:
+      tags: [Admin]
+      summary: Delete user by id (ADMIN only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User deleted
+        '404':
+          description: User not found
+        '403':
+          description: Forbidden
+
+  /admin/cards:
+    get:
+      tags: [Admin]
+      summary: Get all cards (ADMIN only)
+      responses:
+        '200':
+          description: List of all cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CardDTO'
+        '403':
+          description: Forbidden
+
+    post:
+      tags: [Admin]
+      summary: Create card for user (ADMIN only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCardRequest'
+      responses:
+        '200':
+          description: Created card
+        '400':
+          description: User not found or expiry date is invalid
+        '403':
+          description: Forbidden
+
+  /admin/cards/{cardId}/status:
+    put:
+      tags: [Admin]
+      summary: Change card status (ADMIN only)
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [ACTIVE, BLOCKED, EXPIRED]
+      responses:
+        '200':
+          description: Updated card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardDTO'
+        '404':
+          description: Card not found
+        '403':
+          description: Forbidden
+
+  /admin/cards/{cardId}:
+    delete:
+      tags: [Admin]
+      summary: Delete card (ADMIN only)
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Card deleted
+        '404':
+          description: Card not found
+        '403':
+          description: Forbidden

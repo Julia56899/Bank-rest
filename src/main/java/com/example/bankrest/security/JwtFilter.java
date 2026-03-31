@@ -1,5 +1,6 @@
 package com.example.bankrest.security;
 
+import com.example.bankrest.auth.JwtService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,8 +15,9 @@ import java.io.IOException;
 @Component  // чтобы Spring знал про этот фильтр
 public class JwtFilter extends OncePerRequestFilter {  // срабатывает на каждый запрос
 
+    // используем только JwtService — JwtUtil был дублем с другим ключом, убрали
     @Autowired
-    private JwtUtil jwtUtil;
+    private JwtService jwtService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -31,9 +33,9 @@ public class JwtFilter extends OncePerRequestFilter {  // срабатывает
             String token = header.substring(7);
 
             // проверяем токен
-            if (jwtUtil.isTokenValid(token)) {
+            if (jwtService.isTokenValid(token)) {
                 // получаем email из токена
-                String email = jwtUtil.getEmailFromToken(token);
+                String email = jwtService.getEmailFromToken(token);
 
                 // говорим Spring Security: "этот пользователь авторизован"
                 UsernamePasswordAuthenticationToken auth =

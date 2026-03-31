@@ -5,6 +5,7 @@ import com.example.bankrest.card.Card;
 import com.example.bankrest.card.CardRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TransferService {
@@ -12,6 +13,7 @@ public class TransferService {
     @Autowired
     private CardRepository cardRepository;
 
+    @Transactional // если что-то упадёт в середине — вся операция откатится, деньги не потеряются
     public String transfer(TransferRequest request) {
         // берём обе карты из базы
         Card fromCard = cardRepository.findById(request.getFromCardId()).orElse(null);

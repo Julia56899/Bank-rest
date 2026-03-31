@@ -2,9 +2,13 @@ package com.example.bankrest.card;
 
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import com.example.bankrest.user.User;
 import com.example.bankrest.user.UserRepository;
+import com.example.bankrest.security.EncryptionUtil;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -20,6 +24,10 @@ public class CardService {
     @Autowired
     private UserRepository userRepository;
 
+    // утилита шифрования — шифрует номер карты перед сохранением в БД
+    @Autowired
+    private EncryptionUtil encryptionUtil;
+
     // создание карты (только админ)
     public Card createCard(Long userId, String cardNumber, String type, Double balance, String expiryDate) {
         User user = userRepository.findById(userId).orElse(null);
@@ -32,16 +40,36 @@ public class CardService {
             return null;
         }
 
-        Card card = new Card(expiryDate, cardNumber, type, balance, "ACTIVE", user);
+        // шифруем номер карты перед сохранением — в БД будет лежать зашифрованная строка
+        String encryptedCardNumber = encryptionUtil.encrypt(cardNumber);
+        Card card = new Card(expiryDate, encryptedCardNumber, type, balance, "ACTIVE", user);
 
         return cardRepository.save(card);
     }
 
-    // получить все карты пользователя (с маскированием)
+    // получить все карты пользователя (с маскированием) — без пагинации
     public List<CardDTO> getUserCards(Long userId) {
         return cardRepository.findByUserId(userId).stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
+    }
+
+    // получить карты пользователя с пагинацией и фильтром по статусу
+    // page — номер страницы (начиная с 0), size — сколько карт на странице
+    // status — фильтр: "ACTIVE", "BLOCKED", "EXPIRED" или null (тогда все карты)
+    public Page<CardDTO> getUserCardsPaged(Long userId, int page, int size, String status) {
+        // создаём объект пагинации: страница page, по size элементов
+        Pageable pageable = PageRequest.of(page, size);
+
+        if (status != null && !status.isEmpty()) {
+            // если передан статус — фильтруем по нему
+            return cardRepository.findByUserIdAndStatus(userId, status, pageable)
+                    .map(this::toDto); // каждую карту превращаем в DTO с маской
+        } else {
+            // если статус не передан — возвращаем все карты пользователя
+            return cardRepository.findByUserId(userId, pageable)
+                    .map(this::toDto);
+        }
     }
 
     // получить карту по id (с проверкой владельца)
@@ -118,15 +146,16 @@ public class CardService {
         return "**** **** **** " + lastFour;
     }
 
-    // конвертация в DTO с маскированием номера
+    // конвертация в DTO: сначала расшифровываем номер, потом маскируем
+    // в БД лежит зашифрованная строка — пользователь видит только **** **** **** 4444
     public CardDTO toDto(Card card) {
+        String decryptedNumber = encryptionUtil.decrypt(card.getCardNumber());
         return new CardDTO(
                 card.getExpiryDate(),
-                maskCardNumber(card.getCardNumber()),
+                maskCardNumber(decryptedNumber),
                 card.getType(),
                 card.getBalance(),
                 card.getStatus()
-
         );
     }
 }
