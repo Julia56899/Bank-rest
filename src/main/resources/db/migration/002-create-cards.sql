@@ -1,0 +1,9 @@
+CREATE TABLE cards (
+ id BIGSERIAL PRIMARY KEY,
+    expiryDate VARCHAR(10)  NOT NULL,
+    cardNumber VARCHAR(255) NOT NULL,
+    type VARCHAR(50) NOT NULL,
+    balance DECIMAL(10,2) NOT NULL,
+    status VARCHAR(50) NOT NULL
+
+);
